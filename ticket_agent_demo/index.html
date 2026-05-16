@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>企业售后工单智能处理 Agent</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Microsoft YaHei, sans-serif; background:#f4f6f8; margin:0; padding:20px}
+.container{max-width:900px; margin:0 auto; background:white; padding:24px; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.08)}
+h1{color:#1f2937; margin-top:0}
+label{display:block; margin:8px 0 4px; font-weight:500}
+input,textarea{width:100%; padding:10px; border:1px solid #ddd; border-radius:6px}
+button{background:#007bff; color:white; border:none; padding:12px 20px; border-radius:6px; font-size:16px; margin-top:12px; cursor:pointer}
+button:hover{background:#0063cc}
+.card{background:#f9fafb; padding:16px; border-radius:8px; margin-top:16px; white-space:pre-wrap}
+.title{font-weight:bold; color:#1f2937; margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>企业售后工单智能处理 Agent</h1>
+
+<div>
+<label>客户ID（可选：C1001/C1002/C1003）</label>
+<input id="cid" placeholder="例如 C1001">
+
+<label>订单ID（可选：O9001/O9002/O9003）</label>
+<input id="oid" placeholder="例如 O9001">
+
+<label>设备序列号（可选）</label>
+<input id="sn" placeholder="例如 SN-WM-001">
+
+<label>工单内容</label>
+<textarea id="content" rows="4" placeholder="请输入问题：洗衣机不排水、冰箱不制冷、电视机无信号、投诉、咨询保修等"></textarea>
+
+<button onclick="submitTicket()">提交工单（AI处理）</button>
+</div>
+
+<div id="result" class="card" style="display:none">
+<div class="title">智能处理结果</div>
+<pre id="output"></pre>
+</div>
+
+<div style="margin-top:30px">
+<div class="title">历史工单</div>
+<div id="history"></div>
+</div>
+</div>
+
+<script>
+async function submitTicket(){
+    const content = document.getElementById('content').value.trim()
+    if(!content){alert('请输入问题描述'); return}
+    const req = {
+        customer_id: document.getElementById('cid').value.trim() || null,
+        order_id: document.getElementById('oid').value.trim() || null,
+        device_sn: document.getElementById('sn').value.trim() || null,
+        content: content
+    }
+    const res = await fetch('http://127.0.0.1:8000/api/ticket', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(req)
+    })
+    const data = await res.json()
+    document.getElementById('output').innerText = data.response
+    document.getElementById('result').style.display = 'block'
+    loadHistory()
+}
+
+async function loadHistory(){
+    const res = await fetch('http://127.0.0.1:8000/api/tickets')
+    const list = await res.json()
+    const dom = document.getElementById('history')
+    dom.innerHTML = ''
+    list.forEach(t => {
+        const item = document.createElement('div')
+        item.className = 'card'
+        item.innerHTML = `
+        <div>工单#${t.ticket_id} · ${t.created_at}</div>
+        <div>意图：${t.intent} · 置信度：${(t.confidence).toFixed(2)}</div>
+        <div>状态：${t.need_human ? '转人工' : '自动处理'}</div>
+        <div>内容：${t.content}</div>
+        `
+        dom.appendChild(item)
+    })
+}
+
+loadHistory()
+</script>
+</body>
+</html>
